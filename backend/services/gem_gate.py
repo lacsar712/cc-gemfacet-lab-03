@@ -3,6 +3,7 @@
 from __future__ import annotations
 from typing import Any
 from db import connect
+from services.policy import girdle_change_lamp
 
 def _one(sql: str, args: tuple[Any, ...]) -> dict[str, Any] | None:
     with connect() as conn:
@@ -186,10 +187,74 @@ def gem_report(stone_no: str) -> dict[str, Any]:
         "blockers": explain_blockers(stone_no),
     }
 
+
+# ---- gf f03：腰棱角变更旁证锁（只读联检，不持有写口）----
+
+def latest_rough_by_no(rough_no: str) -> dict[str, Any] | None:
+    return _one(
+        "SELECT * FROM rough_grind WHERE rough_no=? ORDER BY id DESC LIMIT 1",
+        (rough_no,),
+    )
+
+
+def girdle_book_rows(rough_no: str) -> list[dict[str, Any]]:
+    """腰棱工艺正式档（已定档集合）。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM girdle_book WHERE rough_no=? ORDER BY id DESC",
+            (rough_no,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def girdle_pending_rows(rough_no: str) -> list[dict[str, Any]]:
+    """进行中影子单集合（只读旁层；不落正式档）。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM girdle_change_order WHERE rough_no=? AND state='进行中' ORDER BY id DESC",
+            (rough_no,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def girdle_gate_lamp(rough_no: str) -> dict[str, Any]:
+    """按库内粗磨真实状态亮旁证灯：粗磨中绝不给可改绿灯。"""
+    rough = latest_rough_by_no(rough_no)
+    if not rough:
+        return {
+            "rough_no": rough_no,
+            "editable": False,
+            "color": "red",
+            "status": None,
+            "reasons": ["粗磨记录不存在"],
+        }
+    lamp = girdle_change_lamp(rough.get("status"))
+    lamp["rough_no"] = rough_no
+    return lamp
+
+
+def girdle_view(rough_no: str) -> dict[str, Any]:
+    """腰棱读集合：进行中与已定档拆开，详情不叠两套；带对账灯与粗磨条拒因。"""
+    lamp = girdle_gate_lamp(rough_no)
+    in_progress = girdle_pending_rows(rough_no)
+    official = girdle_book_rows(rough_no)
+    reject_reasons: list[str] = []
+    if not lamp["editable"]:
+        reject_reasons.extend(lamp["reasons"])
+    return {
+        "rough_no": rough_no,
+        "lamp": lamp,
+        "in_progress": in_progress,
+        "official": official,
+        "reject_reasons": reject_reasons,
+    }
+
+
 def self_check() -> dict[str, Any]:
     return {
         "helpers": [
             "stone_ready", "plan_fixed", "rough_done", "facet_aligned",
             "clarity_pass", "carat_done", "mount_issued", "explain_blockers", "can_seal_cert",
+            "girdle_gate_lamp", "girdle_view", "girdle_book_rows", "girdle_pending_rows",
         ],
     }

@@ -121,6 +121,28 @@ table.data th, table.data td {
 .st-ok { color: var(--ok); font-weight: 600; }
 .st-warn { color: var(--warn); font-weight: 600; }
 .st-bad { color: var(--bad); font-weight: 600; }
+/* gf f03 工艺对账灯 */
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.lamp .dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+.lamp-green { color: var(--ok); border-color: var(--ok); }
+.lamp-green .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.lamp-red { color: var(--bad); border-color: var(--bad); }
+.lamp-red .dot { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.girdle-reject { color: var(--bad); font-size: 0.85rem; }
 .flash {
   background: #3a1a2a;
   border: 1px solid var(--bad);

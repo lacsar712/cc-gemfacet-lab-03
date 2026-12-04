@@ -177,6 +177,27 @@ class ApiRoot:
             stone_no = segments[1]
             _user()
             return _json(gem_gate.gem_report(stone_no))
+        # gf f03：腰棱角变更——工艺策略灯（只读旁证）
+        if len(segments) == 3 and segments[0] == "girdle" and segments[2] == "lamp" and method == "GET":
+            rough_no = segments[1]
+            _user()
+            return _json(gem_gate.girdle_gate_lamp(rough_no))
+        # gf f03：腰棱读集合（进行中/已定档拆开，详情不叠两套）
+        if len(segments) == 3 and segments[0] == "girdle" and segments[2] == "view" and method == "GET":
+            rough_no = segments[1]
+            _user()
+            return _json(gem_gate.girdle_view(rough_no))
+        # gf f03：改目标腰棱角写口（粗磨中拒回，单轨）
+        if len(segments) == 3 and segments[0] == "girdle" and segments[2] == "change" and method == "POST":
+            rough_no = segments[1]
+            u = _writer()
+            try:
+                item = rough_svc.change_girdle(rough_no, _body(), u["username"])
+            except PermissionError as exc:
+                return _json({"detail": str(exc)}, 409)
+            except ValueError as exc:
+                return _json({"detail": str(exc)}, 400)
+            return _json({"ok": True, "item": item})
         if segments and segments[0] in RESOURCES:
             return _resource(segments[0], segments[1:])
         raise cherrypy.HTTPError(404)

@@ -103,6 +103,40 @@ CREATE TABLE IF NOT EXISTS cert_seal (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+-- gf f03：腰棱角变更单轨表（进行中/已定档分流，单粗磨号同时只许一条未决单）
+CREATE TABLE IF NOT EXISTS girdle_change_order (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_no TEXT NOT NULL UNIQUE,
+    rough_no TEXT NOT NULL,
+    stone_no TEXT NOT NULL,
+    target_angle REAL NOT NULL,
+    state TEXT NOT NULL DEFAULT '进行中',
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+-- gf f03：腰棱工艺正式档（只承接粗磨完工后的定档；进行中偷改不得落此表）
+CREATE TABLE IF NOT EXISTS girdle_book (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_no TEXT NOT NULL UNIQUE,
+    rough_no TEXT NOT NULL,
+    stone_no TEXT NOT NULL,
+    target_angle REAL NOT NULL,
+    state TEXT NOT NULL DEFAULT '已定档',
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+-- gf f03：完工态鉴证快照（已定档腰棱键捺入；回刷已完工态时据此拒回）
+CREATE TABLE IF NOT EXISTS girdle_seal_snapshot (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rough_no TEXT NOT NULL UNIQUE,
+    change_no TEXT NOT NULL,
+    target_angle REAL NOT NULL,
+    fingerprint TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_trail (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     entity TEXT NOT NULL,
@@ -117,6 +151,7 @@ CREATE TABLE IF NOT EXISTS audit_trail (
 BUSINESS_TABLES = (
     "stone_intake", "cut_plan", "rough_grind", "facet_cut",
     "clarity_grade", "carat_weigh", "mount_issue", "cert_seal",
+    "girdle_change_order", "girdle_book", "girdle_seal_snapshot",
 )
 
 def now_iso() -> str:
@@ -156,6 +191,10 @@ def table_status_histogram(table: str) -> dict[str, int]:
     if table not in BUSINESS_TABLES:
         raise ValueError(f"未知表 {table}")
     with connect() as conn:
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if "status" not in cols:
+            # gf f03 腰棱三表以 state 分流，不套用 status 直方图
+            return {}
         rows = conn.execute(f"SELECT status, COUNT(*) AS c FROM {table} GROUP BY status").fetchall()
     return {str(r["status"]): int(r["c"]) for r in rows}
 
